@@ -1,5 +1,6 @@
 package com.everythingcrms.controller;
 
+import com.everythingcrms.dto.LeadPageResponse;
 import com.everythingcrms.dto.LeadRequest;
 import com.everythingcrms.entity.Lead;
 import com.everythingcrms.service.LeadService;
@@ -44,6 +45,14 @@ public class LeadController {
     @GetMapping
     public List<Lead> getLeads() {
         return leadService.getAllLeads();
+    }
+
+    // GET /leads/page?page=0&size=20 -> 200 with one page of leads (sorted by name).
+    // 400 if page < 0 or size is not 1..100.
+    @GetMapping("/page")
+    public LeadPageResponse getLeadsPage(@RequestParam(defaultValue = "0") int page,
+                                         @RequestParam(defaultValue = "20") int size) {
+        return leadService.getLeadsPage(page, size);
     }
 
     // GET /leads/{id} -> 200, or 404 if the id does not exist.

@@ -155,6 +155,13 @@ class LeadServiceTest {
     }
 
     @Test
+    void pageRejectsBadPageOrSize() {
+        assertThrows(IllegalArgumentException.class, () -> leadService.getLeadsPage(-1, 10));
+        assertThrows(IllegalArgumentException.class, () -> leadService.getLeadsPage(0, 0));
+        assertThrows(IllegalArgumentException.class, () -> leadService.getLeadsPage(0, 101));
+    }
+
+    @Test
     void summaryCountsEveryStatus() {
         when(leadRepository.count()).thenReturn(4L);
         when(leadRepository.countByStatus("NEW")).thenReturn(1L);

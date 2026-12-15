@@ -69,7 +69,8 @@ src/main/java/com/everythingcrms
 │   ├── Lead.java                       JPA entity (table leads, unique email/phone, @Version)
 │   └── UserTest.java                   practice user object (not a JPA entity)
 ├── dto
-│   └── LeadRequest.java                JSON body for create/update, with validation annotations
+│   ├── LeadRequest.java                JSON body for create/update, with validation annotations
+│   └── LeadPageResponse.java           JSON for GET /leads/page (content + paging numbers)
 ├── exception
 │   ├── GlobalExceptionHandler.java     exception -> ProblemDetail (400/404/409)
 │   ├── LeadNotFoundException.java      -> 404
@@ -190,8 +191,22 @@ Request: same body plus `"id": "L100"`. Response `201 Created` with the lead.
 ### 4.3 GET /leads - list all leads
 Response `200` with an array (`[]` when empty).
 **Flow:** `LeadController.getLeads()` -> `LeadService.getAllLeads()` -> `LeadRepository.findAll()`.
-*Angles:* read-only transaction (`@Transactional(readOnly = true)`); no paging yet, so a very large
-table returns everything (Known limits).
+*Angles:* read-only transaction (`@Transactional(readOnly = true)`); returns every row - use
+`GET /leads/page` (4.3b) for large tables.
+
+### 4.3b GET /leads/page?page=0&size=20 - one page of leads
+Response `200`:
+```json
+{ "content": [ { "id": "2", "name": "Asha", "email": "a@gmail.com", "phone": "9000000001", "status": "NEW" } ],
+  "page": 0, "size": 20, "totalElements": 1, "totalPages": 1 }
+```
+`400` if `page` < 0 or `size` is not 1-100.
+**Flow:** `LeadController.getLeadsPage()` -> `LeadService.getLeadsPage()` -> `LeadRepository.findAll(PageRequest)`
+(`select ... order by name, id limit ? offset ?` plus a `count(*)`).
+*Angles:* sorted by name **and id**, so the order is stable and a lead never shows on two pages;
+`MAX_PAGE_SIZE` = 100 stops a client from asking for the whole table at once; a small `LeadPageResponse`
+DTO is returned instead of Spring's `Page` so the JSON shape stays simple. Offset paging gets slower for
+very deep pages (keyset paging would fix that). Test: `pagingReturnsLeadsSortedByNameAcrossPages`.
 
 ### 4.4 GET /leads/{id} - one lead
 Response `200` with the lead, or `404` ProblemDetail "No lead found with id 99".
@@ -338,13 +353,14 @@ Then import `postman/EveryThingCRms.postman_collection.json` into Postman (`base
 
 | Test class | What it proves |
 |------------|----------------|
-| `LeadServiceTest` | email/status normalisation, duplicate email (any case) / phone / id -> `DuplicateLeadException`, missing id, 404 cases, unknown status rejected before any DB call, summary counts |
+| `LeadServiceTest` | page/size limits, email/status normalisation, duplicate email (any case) / phone / id -> `DuplicateLeadException`, missing id, 404 cases, unknown status rejected before any DB call, summary counts |
 | `LeadControllerTest` | HTTP contract: 201 on create, 400 with every field error, 409 / 404 as ProblemDetail, `version` hidden from JSON, missing `?status` -> 400 |
 | `LeadApiIntegrationTest.fullLeadLifecycle` | create -> read -> search -> PUT -> PATCH -> count -> summary -> delete against real PostgreSQL |
 | `LeadApiIntegrationTest.duplicateEmailOrPhoneOrIdReturns409` | duplicate protection through the API |
 | `LeadApiIntegrationTest.databaseUniqueConstraintRejectsDuplicateEvenWithoutServiceCheck` | the unique constraint really exists in the DB |
 | `LeadApiIntegrationTest.statusIndexAndUniqueConstraintsExistInTheDatabase` | `idx_leads_status`, `uk_leads_email`, `uk_leads_phone` really exist in PostgreSQL |
 | `LeadApiIntegrationTest.concurrentCreatesWithSameEmailProduceExactlyOneLead` | race condition: 8 parallel creates -> 1 x 201, 7 x 409 |
+| `LeadApiIntegrationTest.pagingReturnsLeadsSortedByNameAcrossPages` | paging order, totals, 400 for a too-large page size |
 | `LeadApiIntegrationTest.deleteByStatusRemovesOnlyThatStatus` | bulk delete count |
 | `EveryThingCRmsApplicationTests` | the Spring context starts with a real DB |
 | `UserServiceTest`, `HelloControllerTest` | practice users API |
@@ -354,7 +370,7 @@ CI (`.github/workflows/ci.yml`) runs the same `./mvnw -B verify` on every push t
 ## 8. Not implemented / known limits
 
 - No authentication or authorization; anyone who can reach the API can change data.
-- No paging on `GET /leads` or the search endpoints.
+- `GET /leads` and the search endpoints return all matches; only `GET /leads/page` is paged (offset paging).
 - Name search uses `LIKE '%keyword%'` (table scan); a trigram index (`pg_trgm`) would be needed for large tables.
 - Optimistic locking does not use a client-sent version (no `If-Match`/ETag), so it cannot detect
   "edited an old copy" across two separate requests.

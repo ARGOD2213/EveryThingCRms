@@ -78,7 +78,12 @@ No local DB or password is needed; GitHub Actions runners have Docker.
 None yet (honest answer). Next step would be Spring Security with JWT, roles (e.g. SALES can edit
 own leads, ADMIN can delete) and an owner column on `leads` for ownership checks.
 
+**Q: How do you page through many leads?**
+`GET /leads/page?page=0&size=20` -> `LeadService.getLeadsPage()` uses `PageRequest` sorted by name and id
+(id keeps the order stable). Size is limited to 100 (`MAX_PAGE_SIZE`). It is offset paging; for very
+deep pages keyset paging ("where name > last seen name") would be faster.
+
 **Q: How would you scale it?**
 The app is stateless, so run more instances behind a load balancer; the database is the shared
-state. Add paging and a trigram/full-text index for name search before the table gets big
+state. Move clients to the paged endpoint and add a trigram/full-text index for name search before the table gets big
 (`status` already has `idx_leads_status`).

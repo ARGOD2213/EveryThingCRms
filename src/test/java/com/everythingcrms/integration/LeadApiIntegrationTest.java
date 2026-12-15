@@ -165,6 +165,28 @@ class LeadApiIntegrationTest {
     }
 
     @Test
+    void pagingReturnsLeadsSortedByNameAcrossPages() throws Exception {
+        leadRepository.save(new Lead("1", "Charan", "c@gmail.com", "9000000003", "NEW"));
+        leadRepository.save(new Lead("2", "Asha", "a@gmail.com", "9000000001", "NEW"));
+        leadRepository.save(new Lead("3", "Bala", "b@gmail.com", "9000000002", "NEW"));
+
+        mockMvc.perform(get("/leads/page").param("page", "0").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].name").value("Asha"))
+                .andExpect(jsonPath("$.content[1].name").value("Bala"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2));
+
+        mockMvc.perform(get("/leads/page").param("page", "1").param("size", "2"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Charan"));
+
+        mockMvc.perform(get("/leads/page").param("size", "500"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void deleteByStatusRemovesOnlyThatStatus() throws Exception {
         leadRepository.save(new Lead("A", "A", "a@gmail.com", "9000000001", "LOST"));
         leadRepository.save(new Lead("B", "B", "b@gmail.com", "9000000002", "LOST"));

@@ -1,11 +1,15 @@
 package com.everythingcrms.service;
 
+import com.everythingcrms.dto.LeadPageResponse;
 import com.everythingcrms.dto.LeadRequest;
 import com.everythingcrms.entity.Lead;
 import com.everythingcrms.exception.DuplicateLeadException;
 import com.everythingcrms.exception.InvalidLeadStatusException;
 import com.everythingcrms.exception.LeadNotFoundException;
 import com.everythingcrms.repository.LeadRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +45,26 @@ public class LeadService {
     @Transactional(readOnly = true)
     public List<Lead> getAllLeads() {
         return leadRepository.findAll();
+    }
+
+    public static final int MAX_PAGE_SIZE = 100;
+
+    // One page of leads, sorted by name then id (id makes the order stable
+    // when two leads have the same name, so no lead appears on two pages).
+    @Transactional(readOnly = true)
+    public LeadPageResponse getLeadsPage(int page, int size) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page must be 0 or more");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+
+        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("name").and(Sort.by("id")));
+        Page<Lead> result = leadRepository.findAll(pageRequest);
+
+        return new LeadPageResponse(result.getContent(), page, size,
+                result.getTotalElements(), result.getTotalPages());
     }
 
     @Transactional(readOnly = true)
