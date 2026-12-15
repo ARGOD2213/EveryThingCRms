@@ -8,11 +8,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 
+// Practice controller from the first Spring Boot lessons.
+// Users are kept in memory by UserService (no database); data resets on restart.
 @RestController
 public class HelloController {
 
@@ -33,12 +36,15 @@ public class HelloController {
     }
 
     @GetMapping("/users/{id}")
-    public ResponseEntity<UserTest> getUserById(@PathVariable String id){
-        return userService.getUserById(id).map(ResponseEntity::ok)
-                                        .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<UserTest> getUserById(@PathVariable String id) {
+        Optional<UserTest> user = userService.getUserById(id);
+        if (user.isPresent()) {
+            return ResponseEntity.ok(user.get());
+        }
+        return ResponseEntity.notFound().build();
     }
 
-    @DeleteMapping("users/{id}")
+    @DeleteMapping("/users/{id}")
     public ResponseEntity<Void> deleteUserById(@PathVariable String id){
         boolean deleted = userService.deleteUserById(id);
 
@@ -61,11 +67,14 @@ public class HelloController {
 
     
 
+    // Note: the path is /user/{id} (singular), unlike the other /users endpoints.
     @PutMapping("/user/{id}")
-
-    public ResponseEntity<UserTest> updateUser(@RequestBody UserTest UpdatedUser,@PathVariable String id){
-        return userService.updateUserById(id,UpdatedUser).map(ResponseEntity :: ok)
-        .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<UserTest> updateUser(@RequestBody UserTest updatedUser, @PathVariable String id) {
+        Optional<UserTest> user = userService.updateUserById(id, updatedUser);
+        if (user.isPresent()) {
+            return ResponseEntity.ok(user.get());
+        }
+        return ResponseEntity.notFound().build();
     }
 
 

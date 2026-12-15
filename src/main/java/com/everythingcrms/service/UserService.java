@@ -13,10 +13,9 @@ public class UserService {
     // break when two requests add/remove at the same time.
     private final List<UserTest> users = new CopyOnWriteArrayList<>();
 
-    public UserService(){
-             users.add(new UserTest(26, "Mahindra", "Male", "123938"));
+    public UserService() {
+        users.add(new UserTest(26, "Mahindra", "Male", "123938"));
         users.add(new UserTest(30, "Vyshu", "Female", "378"));
-    
     }
 
     public List<UserTest> getAllUsers(){
@@ -32,26 +31,19 @@ public class UserService {
         return user;
     }
 
-    public Optional<UserTest> updateUserById(String id,UserTest UpdatedUser){
-
+    public Optional<UserTest> updateUserById(String id, UserTest updatedUser) {
         Optional<UserTest> existingUser = getUserById(id);
 
-        if(existingUser.isPresent()){
-          UserTest user = existingUser.get();
-          
-          user.setAge(UpdatedUser.getAge());
-          user.setName(UpdatedUser.getName());
-          user.setGender(UpdatedUser.getGender());
-          user.setId(UpdatedUser.getId());
-
-          return Optional.of(user);
-
-
+        if (existingUser.isPresent()) {
+            UserTest user = existingUser.get();
+            user.setAge(updatedUser.getAge());
+            user.setName(updatedUser.getName());
+            user.setGender(updatedUser.getGender());
+            user.setId(updatedUser.getId());
+            return Optional.of(user);
         }
 
         return Optional.empty();
-
-       
     }
 
     public boolean userExists(String id){

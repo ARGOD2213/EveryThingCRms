@@ -1,0 +1,353 @@
+{
+  "info": {
+    "name": "EveryThingCRms",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create lead (server id)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/leads/auto",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "auto"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Rahul Kumar\",\n  \"email\": \"rahul@gmail.com\",\n  \"phone\": \"9000000001\",\n  \"status\": \"NEW\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Create lead (client id)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/leads",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"L100\",\n  \"name\": \"Asha\",\n  \"email\": \"asha@gmail.com\",\n  \"phone\": \"9000000002\",\n  \"status\": \"NEW\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Get all leads",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get lead by id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/L100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "L100"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Update lead (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/leads/L100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "L100"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Asha R\",\n  \"email\": \"asha@gmail.com\",\n  \"phone\": \"9000000002\",\n  \"status\": \"CONTACTED\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Update status (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/L100/status?status=QUALIFIED",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "L100",
+            "status"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "QUALIFIED"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Leads by status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/status/NEW",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "status",
+            "NEW"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Count by status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/status/NEW/count",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "status",
+            "NEW",
+            "count"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Search by email",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/search?email=asha@gmail.com",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "email",
+              "value": "asha@gmail.com"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Search by name",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/search/name?keyword=ash",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "search",
+            "name"
+          ],
+          "query": [
+            {
+              "key": "keyword",
+              "value": "ash"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Summary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "summary"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete lead",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/L100",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "L100"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete leads by status",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/leads/status/LOST",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "status",
+            "LOST"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Duplicate email -> 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/leads/auto",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "auto"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Rahul Kumar\",\n  \"email\": \"rahul@gmail.com\",\n  \"phone\": \"9000000001\",\n  \"status\": \"NEW\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Invalid body -> 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/leads/auto",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "leads",
+            "auto"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"email\": \"bad\",\n  \"phone\": \"1\",\n  \"status\": \"WON\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/actuator/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      }
+    }
+  ]
+}
