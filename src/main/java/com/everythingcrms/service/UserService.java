@@ -2,11 +2,16 @@ package com.everythingcrms.service;
 import org.springframework.stereotype.Service;
 import com.everythingcrms.entity.UserTest;
 
-import java.util.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @Service
 public class UserService {
-    private final List<UserTest> users = new ArrayList<>();
+    // In-memory practice store (no database). CopyOnWriteArrayList because one
+    // UserService object is shared by all request threads; a plain ArrayList can
+    // break when two requests add/remove at the same time.
+    private final List<UserTest> users = new CopyOnWriteArrayList<>();
 
     public UserService(){
              users.add(new UserTest(26, "Mahindra", "Male", "123938"));

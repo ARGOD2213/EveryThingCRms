@@ -2,16 +2,34 @@ spring:
   application:
     name: EveryThingCRms
 
+  # Database connection. Values come from environment variables so no real
+  # password is ever committed. The defaults match a local Docker Postgres:
+  #   docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres
-    username: postgres
-    password: postgres
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     show-sql: true
     hibernate:
+      # update = Hibernate creates/updates the leads table (and its unique
+      # constraints) from the Lead entity on startup. Fine for a learning
+      # project; a production app would use Flyway/Liquibase migrations.
       ddl-auto: update
     properties:
       hibernate:
         format_sql: true
+
+# Two sample leads are inserted on startup when the table is empty
+# (see DemoDataLoader). Tests switch this off.
+crm:
+  demo-data:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

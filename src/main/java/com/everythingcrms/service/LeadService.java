@@ -1,179 +1,204 @@
 package com.everythingcrms.service;
 
+import com.everythingcrms.dto.LeadRequest;
 import com.everythingcrms.entity.Lead;
+import com.everythingcrms.exception.DuplicateLeadException;
+import com.everythingcrms.exception.InvalidLeadStatusException;
+import com.everythingcrms.exception.LeadNotFoundException;
+import com.everythingcrms.repository.LeadRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 // @Service tells Spring this class contains business logic.
 // Spring creates one LeadService object and injects it into LeadController.
+//
+// Rules this class enforces:
+//  - email and phone must be unique across all leads (409 if not)
+//  - status must be NEW, CONTACTED, QUALIFIED or LOST (400 if not)
+//  - email is stored in lower case, status in upper case
+//
+// Errors are thrown as exceptions; GlobalExceptionHandler converts them to HTTP codes.
 @Service
 public class LeadService {
 
-    // This list acts like a temporary in-memory database for practice.
-    // Data will reset whenever the Spring Boot app restarts.
-    private final List<Lead> lead = new ArrayList<>();
+    public static final List<String> ALLOWED_STATUSES = List.of("NEW", "CONTACTED", "QUALIFIED", "LOST");
 
-    // Constructor runs once when Spring creates LeadService.
-    // We add dummy data here so GET APIs have records to return immediately.
-    public LeadService() {
-        lead.add(new Lead("1", "Mahindra", "mahindra@gmail.com", "9618112357", "CONTACTED"));
-        lead.add(new Lead("2", "Vyshu", "vyshu@gmail.com", "9876545633", "NEW"));
+    private final LeadRepository leadRepository;
+
+    // Constructor injection: Spring passes the repository in.
+    public LeadService(LeadRepository leadRepository) {
+        this.leadRepository = leadRepository;
     }
 
-    // Returns all leads from the in-memory list.
+    // ---------------------------------------------------------------- reads
+
+    @Transactional(readOnly = true)
     public List<Lead> getAllLeads() {
-        return lead;
+        return leadRepository.findAll();
     }
 
-    // Finds one lead by id.
-    // Optional is used because the id may exist or may not exist.
-    public Optional<Lead> getLeadsById(String id) {
-        return lead.stream()
-                .filter(lead -> lead.getId().equals(id))
-                .findFirst();
+    @Transactional(readOnly = true)
+    public Lead getLeadById(String id) {
+        return findLeadOrThrow(id);
     }
 
-    // Returns true if any lead already has this id.
-    // Useful before creating a manual-id lead.
-    public boolean existsById(String id) {
-        return lead.stream()
-                .anyMatch(lead -> lead.getId().equals(id));
+    @Transactional(readOnly = true)
+    public Lead getLeadByEmail(String email) {
+        String normalizedEmail = normalizeEmail(email);
+        return leadRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new LeadNotFoundException("No lead found with email " + normalizedEmail));
     }
 
-    // Adds a new lead to the list and returns the saved lead.
-    public Lead addLeads(Lead leads) {
-        lead.add(leads);
-        return leads;
-    }
-
-    // Updates an existing lead using the id from the URL.
-    // Returns Optional<Lead> so the controller can return 200 if found, or 404 if missing.
-    public Optional<Lead> UpdateLeadById(Lead leads, String id) {
-        Optional<Lead> existingUser = getLeadsById(id);
-
-        if (existingUser.isPresent()) {
-            // existingUser.get() gives the real Lead object from inside Optional.
-            Lead lead = existingUser.get();
-
-            // We update fields one by one from the request body object.
-            lead.setName(leads.getName());
-            lead.setEmail(leads.getEmail());
-            lead.setPhone(leads.getPhone());
-            lead.setStatus(leads.getStatus());
-
-            // Optional.of(lead) means update succeeded and we are returning the updated object.
-            return Optional.of(lead);
-        }
-
-        // Optional.empty() means no lead was found for this id.
-        return Optional.empty();
-    }
-
-    // Deletes lead by id.
-    // removeIf returns true if something was removed, false if nothing matched.
-    public boolean deleteUserById(String id) {
-        return lead.removeIf(lead -> lead.getId().equals(id));
-    }
-
-    // Filters leads by status.
-    // Returns List because many leads can have the same status.
+    @Transactional(readOnly = true)
     public List<Lead> getLeadsByStatus(String status) {
-        return lead.stream()
-                .filter(lead -> lead.getStatus().equalsIgnoreCase(status))
-                .toList();
+        return leadRepository.findByStatus(normalizeStatus(status));
     }
 
-    // Finds one lead by email.
-    // Optional is used because email may match one lead or no lead.
-    public Optional<Lead> getLeadsByEmail(String email) {
-        return lead.stream()
-                .filter(lead -> lead.getEmail().equalsIgnoreCase(email))
-                .findFirst();
-    }
-
-    // Updates only the status field, so this supports the PATCH endpoint.
-    public Optional<Lead> updateLeadStatus(String id, String status) {
-        Optional<Lead> existingLead = getLeadsById(id);
-
-        if (existingLead.isPresent()) {
-            Lead lead = existingLead.get();
-            lead.setStatus(status);
-            return Optional.of(lead);
-        }
-        return Optional.empty();
-    }
-
-    // Counts how many leads have the given status.
-    // count() returns long, so this method also returns long.
+    @Transactional(readOnly = true)
     public long countLeadsByStatus(String status) {
-        return lead.stream()
-                .filter(lead -> lead.getStatus().equalsIgnoreCase(status))
-                .count();
+        return leadRepository.countByStatus(normalizeStatus(status));
     }
 
-    // Creates an id automatically for practice.
-    // This is okay for learning; later a real database will generate ids.
-    public Lead addLeadWithAutoId(Lead newLead) {
-        String newId = String.valueOf(lead.size() + 1);
-
-        // Set generated id before saving the lead.
-        newLead.setId(newId);
-        lead.add(newLead);
-
-        return newLead;
+    @Transactional(readOnly = true)
+    public List<Lead> searchLeadsByName(String keyword) {
+        return leadRepository.findByNameContainingIgnoreCase(keyword.trim());
     }
 
-    // Basic manual validation.
-    // Returns true if required fields are null or blank.
-    public boolean isInvalidLead(Lead leadData) {
-        return leadData.getName() == null || leadData.getName().isBlank()
-                || leadData.getEmail() == null || leadData.getEmail().isBlank()
-                || leadData.getPhone() == null || leadData.getPhone().isBlank()
-                || leadData.getStatus() == null || leadData.getStatus().isBlank();
+    // LinkedHashMap keeps the keys in this order in the JSON response.
+    @Transactional(readOnly = true)
+    public Map<String, Long> getLeadSummary() {
+        Map<String, Long> summary = new LinkedHashMap<>();
+        summary.put("totalLeads", leadRepository.count());
+        summary.put("newLeads", leadRepository.countByStatus("NEW"));
+        summary.put("contactedLeads", leadRepository.countByStatus("CONTACTED"));
+        summary.put("qualifiedLeads", leadRepository.countByStatus("QUALIFIED"));
+        summary.put("lostLeads", leadRepository.countByStatus("LOST"));
+        return summary;
     }
 
-    // Checks duplicate email before creating a new lead.
-    // equalsIgnoreCase makes RAHUL@gmail.com and rahul@gmail.com count as same email.
-    public boolean existsByEmail(String email) {
-        return lead.stream()
-                .anyMatch(lead -> lead.getEmail().equalsIgnoreCase(email));
+    // --------------------------------------------------------------- writes
+
+    // POST /leads - the client chooses the id.
+    @Transactional
+    public Lead createLeadWithId(LeadRequest request) {
+        String id = request.getId();
+        if (id == null || id.isBlank()) {
+            // id is mandatory for this endpoint only -> 400 (see GlobalExceptionHandler).
+            throw new IllegalArgumentException("id is required for POST /leads (use POST /leads/auto to generate one)");
+        }
+        if (leadRepository.existsById(id.trim())) {
+            throw new DuplicateLeadException("A lead with id " + id.trim() + " already exists");
+        }
+        return saveNewLead(id.trim(), request);
     }
 
-
-    //valiadate feilds
-
-    public boolean InValidStatus(String status){
-        return status == null || status.isBlank()
-            || !(status.equalsIgnoreCase("NEW")
-            || status.equalsIgnoreCase("CONTACTED")
-            || status.equalsIgnoreCase("QUALIFIED")
-            || status.equalsIgnoreCase("LOST")); 
+    // POST /leads/auto - the server generates the id.
+    // A random UUID never collides with an existing id, unlike "list size + 1"
+    // which repeats an id after a delete.
+    @Transactional
+    public Lead createLeadWithAutoId(LeadRequest request) {
+        String generatedId = UUID.randomUUID().toString();
+        return saveNewLead(generatedId, request);
     }
 
-    public Map<String,Long> getLeadSummary(){
-        return Map.of("totalLeads",(long)lead.size(),
-                      "newLeads",countLeadsByStatus("NEW"),
-                    "contactedLeads",countLeadsByStatus("CONTACTED"),
-                    "qualifiedLeads",countLeadsByStatus("QUALIFIED"),
-                    "lostLeads",countLeadsByStatus("LOST")
-                );
+    // PUT /leads/{id} - replace all fields of an existing lead.
+    @Transactional
+    public Lead updateLead(String id, LeadRequest request) {
+        Lead lead = findLeadOrThrow(id);
+
+        String email = normalizeEmail(request.getEmail());
+        String phone = request.getPhone().trim();
+
+        // The new email/phone may stay the same as before, but must not belong
+        // to a DIFFERENT lead.
+        if (leadRepository.existsByEmailAndIdNot(email, id)) {
+            throw new DuplicateLeadException("A lead with email " + email + " already exists");
+        }
+        if (leadRepository.existsByPhoneAndIdNot(phone, id)) {
+            throw new DuplicateLeadException("A lead with phone " + phone + " already exists");
+        }
+
+        lead.setName(request.getName().trim());
+        lead.setEmail(email);
+        lead.setPhone(phone);
+        lead.setStatus(normalizeStatus(request.getStatus()));
+
+        // saveAndFlush sends the UPDATE now (with "WHERE version = ?"), so a
+        // unique-constraint or optimistic-lock conflict is thrown here and
+        // becomes a 409, instead of failing later at commit time.
+        return leadRepository.saveAndFlush(lead);
     }
 
-    public List<Lead> searchNameByKeyword(String keyword){
-        return lead.stream()
-                            .filter(lead -> lead.getName().toLowerCase().contains(keyword.toLowerCase()))
-                            .toList();
+    // PATCH /leads/{id}/status?status=... - change only the status.
+    @Transactional
+    public Lead updateLeadStatus(String id, String status) {
+        String normalizedStatus = normalizeStatus(status);
+        Lead lead = findLeadOrThrow(id);
+        lead.setStatus(normalizedStatus);
+        return leadRepository.saveAndFlush(lead);
     }
 
+    @Transactional
+    public void deleteLeadById(String id) {
+        Lead lead = findLeadOrThrow(id);
+        leadRepository.delete(lead);
+    }
 
-    public long deleteByStatus(String status){
-        long leadcountBefore = lead.size();
+    // Returns how many leads were deleted (0 if none had that status).
+    // @Transactional: either all matching leads are deleted or none are.
+    @Transactional
+    public long deleteLeadsByStatus(String status) {
+        return leadRepository.deleteByStatus(normalizeStatus(status));
+    }
 
-        lead.removeIf(lead -> lead.getStatus().equalsIgnoreCase(status));
+    // -------------------------------------------------------------- helpers
 
-        long leadcountAfter = lead.size();
+    private Lead saveNewLead(String id, LeadRequest request) {
+        String email = normalizeEmail(request.getEmail());
+        String phone = request.getPhone().trim();
 
-        return leadcountBefore - leadcountAfter;
+        // Friendly check first, so the client gets a clear message.
+        // The unique constraints on the table still protect us if two requests
+        // race past this check at the same time (see GlobalExceptionHandler).
+        if (leadRepository.existsByEmail(email)) {
+            throw new DuplicateLeadException("A lead with email " + email + " already exists");
+        }
+        if (leadRepository.existsByPhone(phone)) {
+            throw new DuplicateLeadException("A lead with phone " + phone + " already exists");
+        }
+
+        Lead lead = new Lead(id, request.getName().trim(), email, phone, normalizeStatus(request.getStatus()));
+
+        // saveAndFlush sends the INSERT now, so a constraint violation is thrown
+        // here (and mapped to 409) rather than later at commit time.
+        return leadRepository.saveAndFlush(lead);
+    }
+
+    private Lead findLeadOrThrow(String id) {
+        return leadRepository.findById(id)
+                .orElseThrow(() -> new LeadNotFoundException("No lead found with id " + id));
+    }
+
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    // Checks the status and returns it in upper case.
+    // Throws InvalidLeadStatusException (400) for anything else.
+    public String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            throw new InvalidLeadStatusException(status);
+        }
+        String upperCaseStatus = status.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_STATUSES.contains(upperCaseStatus)) {
+            throw new InvalidLeadStatusException(status);
+        }
+        return upperCaseStatus;
     }
 }
