@@ -36,3 +36,12 @@ build/
 ###application properties
 
 application.yaml
+
+### Build / run output (never commit these) ###
+*.log
+.output.txt
+.background_output_*.txt
+
+### Local secrets ###
+.env
+.env.*
