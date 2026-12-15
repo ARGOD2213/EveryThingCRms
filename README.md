@@ -102,13 +102,14 @@ One table, created by Hibernate from `Lead.java`:
 | `name` | varchar(255) | not null | |
 | `email` | varchar(254) | not null, **unique (`uk_leads_email`)** | Duplicate protection. Stored in lower case, so `A@x.com` and `a@x.com` hit the same unique key. |
 | `phone` | varchar(20) | not null, **unique (`uk_leads_phone`)** | Duplicate protection: one lead per phone number. |
-| `status` | varchar(20) | not null | Always one of `NEW`, `CONTACTED`, `QUALIFIED`, `LOST`, stored upper case. |
+| `status` | varchar(20) | not null, **index `idx_leads_status`** | Always one of `NEW`, `CONTACTED`, `QUALIFIED`, `LOST`, stored upper case. Indexed because several endpoints filter or count by it. |
 | `version` | bigint | `@Version` | Optimistic locking: every UPDATE has `WHERE version = ?`. Hidden from JSON (`@JsonIgnore`). |
 
 **Indexes:** PostgreSQL automatically creates a unique index for the primary key and for each unique
 constraint, so lookups by `id`, `email` (`GET /leads/search`) and `phone` are index lookups.
-There is **no** index on `status` or `name`; `findByStatus` and the `LIKE` name search scan the
-table (fine for a small CRM, see "Known limits").
+`idx_leads_status` (declared in `@Table(indexes = ...)` on `Lead`) serves `findByStatus`,
+`countByStatus`, `deleteByStatus` and the summary. There is **no** index for the name search
+(`LIKE '%keyword%'` cannot use a normal B-tree index anyway, see "Known limits").
 
 **Why both a service check and a DB constraint?** `LeadService` first calls `existsByEmail` /
 `existsByPhone` so the client gets a clear message ("A lead with email ... already exists").
@@ -342,6 +343,7 @@ Then import `postman/EveryThingCRms.postman_collection.json` into Postman (`base
 | `LeadApiIntegrationTest.fullLeadLifecycle` | create -> read -> search -> PUT -> PATCH -> count -> summary -> delete against real PostgreSQL |
 | `LeadApiIntegrationTest.duplicateEmailOrPhoneOrIdReturns409` | duplicate protection through the API |
 | `LeadApiIntegrationTest.databaseUniqueConstraintRejectsDuplicateEvenWithoutServiceCheck` | the unique constraint really exists in the DB |
+| `LeadApiIntegrationTest.statusIndexAndUniqueConstraintsExistInTheDatabase` | `idx_leads_status`, `uk_leads_email`, `uk_leads_phone` really exist in PostgreSQL |
 | `LeadApiIntegrationTest.concurrentCreatesWithSameEmailProduceExactlyOneLead` | race condition: 8 parallel creates -> 1 x 201, 7 x 409 |
 | `LeadApiIntegrationTest.deleteByStatusRemovesOnlyThatStatus` | bulk delete count |
 | `EveryThingCRmsApplicationTests` | the Spring context starts with a real DB |
@@ -353,7 +355,7 @@ CI (`.github/workflows/ci.yml`) runs the same `./mvnw -B verify` on every push t
 
 - No authentication or authorization; anyone who can reach the API can change data.
 - No paging on `GET /leads` or the search endpoints.
-- No index on `status` or `name`; name search uses `LIKE '%keyword%'` (table scan).
+- Name search uses `LIKE '%keyword%'` (table scan); a trigram index (`pg_trgm`) would be needed for large tables.
 - Optimistic locking does not use a client-sent version (no `If-Match`/ETag), so it cannot detect
   "edited an old copy" across two separate requests.
 - No `Idempotency-Key` support: a retried create gets 409, not the original response.

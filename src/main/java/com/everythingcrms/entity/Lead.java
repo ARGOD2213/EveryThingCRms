@@ -4,11 +4,15 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 
 // @Entity = one Lead object is one row in the "leads" table.
+//
+// The index on status makes GET /leads/status/{status}, the counts and the
+// summary use an index lookup instead of scanning the whole table.
 //
 // The two unique constraints are the real duplicate protection:
 // the service checks for an existing email/phone first (to give a nice 409
@@ -20,6 +24,9 @@ import jakarta.persistence.Version;
         uniqueConstraints = {
                 @UniqueConstraint(name = "uk_leads_email", columnNames = "email"),
                 @UniqueConstraint(name = "uk_leads_phone", columnNames = "phone")
+        },
+        indexes = {
+                @Index(name = "idx_leads_status", columnList = "status")
         })
 public class Lead {
 

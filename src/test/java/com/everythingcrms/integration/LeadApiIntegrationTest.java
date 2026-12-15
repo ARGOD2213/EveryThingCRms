@@ -11,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -43,6 +45,9 @@ class LeadApiIntegrationTest {
 
     @Autowired
     private LeadRepository leadRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void cleanTable() {
@@ -114,6 +119,17 @@ class LeadApiIntegrationTest {
         // The insert must still fail because of uk_leads_email in the database.
         Lead duplicate = new Lead("X2", "Two", "same@gmail.com", "9000000002", "NEW");
         assertThrows(DataIntegrityViolationException.class, () -> leadRepository.saveAndFlush(duplicate));
+    }
+
+    @Test
+    void statusIndexAndUniqueConstraintsExistInTheDatabase() {
+        // Reads PostgreSQL's catalog to prove Hibernate really created them.
+        List<String> indexNames = jdbcTemplate.queryForList(
+                "select indexname from pg_indexes where tablename = 'leads'", String.class);
+
+        assertTrue(indexNames.contains("idx_leads_status"));
+        assertTrue(indexNames.contains("uk_leads_email"));
+        assertTrue(indexNames.contains("uk_leads_phone"));
     }
 
     @Test

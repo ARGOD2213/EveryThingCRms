@@ -80,5 +80,5 @@ own leads, ADMIN can delete) and an owner column on `leads` for ownership checks
 
 **Q: How would you scale it?**
 The app is stateless, so run more instances behind a load balancer; the database is the shared
-state. Add paging, an index on `status`, and a trigram/full-text index for name search before the
-table gets big.
+state. Add paging and a trigram/full-text index for name search before the table gets big
+(`status` already has `idx_leads_status`).
